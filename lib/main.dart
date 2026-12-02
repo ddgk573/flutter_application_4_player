@@ -1,12 +1,20 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:flutter_application_4_player/core/app_state.dart';
 import 'package:flutter_application_4_player/core/constants/themes.dart';
+import 'package:flutter_application_4_player/features/player/audio_handler.dart';
 import 'package:flutter_application_4_player/screens/settings_screen.dart';
 import 'package:flutter_application_4_player/screens/player_screen.dart';
 import 'package:flutter_application_4_player/screens/play_list_screen.dart';
+import 'package:flutter_application_4_player/widgets/mini_player.dart';
 
-void main() {
-  loadSwipeSettings();
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await loadSwipeSettings();
+  await initAudioService();
+  if (Platform.isAndroid) await Permission.notification.request();
   runApp(const MyApp());
 }
 
@@ -54,11 +62,25 @@ class _MyHomePageState extends State<MyHomePage> {
       valueListenable: currentTab,
       builder: (context, index, _) {
         return Scaffold(
-          appBar: AppBar(
-            backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-            title: const Text('Wave Player'),
+          body: Column(
+            children: [
+              Expanded(
+                child: SafeArea(
+                  bottom: false,
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      top: (MediaQuery.sizeOf(context).height * 0.03).clamp(
+                        16.0,
+                        60.0,
+                      ),
+                    ),
+                    child: _screen[index],
+                  ),
+                ),
+              ),
+              if (index != kPlayerTab) const MiniPlayer(),
+            ],
           ),
-          body: _screen[index],
           bottomNavigationBar: BottomNavigationBar(
             type: BottomNavigationBarType.fixed,
             currentIndex: index,
