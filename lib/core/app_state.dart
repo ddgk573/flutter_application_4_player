@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const int kPlayerTab = 2;
+const int kPlayerTab = 1;
 
 final ValueNotifier<int> currentTab = ValueNotifier<int>(kPlayerTab);
 

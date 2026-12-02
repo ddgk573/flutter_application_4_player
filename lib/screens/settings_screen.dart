@@ -45,12 +45,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         SwipeActionSetting(
-          title: 'Влево',
+          title: const Icon(Icons.arrow_back, semanticLabel: 'Свайп влево'),
           notifier: leftSwipeAction,
           direction: SwipeDirection.left,
         ),
         SwipeActionSetting(
-          title: 'Вправо',
+          title: const Icon(Icons.arrow_forward, semanticLabel: 'Свайп вправо'),
           notifier: rightSwipeAction,
           direction: SwipeDirection.right,
         ),

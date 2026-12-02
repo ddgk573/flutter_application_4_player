@@ -30,6 +30,9 @@ class PlayerController extends ChangeNotifier {
   }
 
   Future<void> seek(Duration to) => _player.seek(to);
+  Future<void> pause() => _player.pause();
+  Future<void> resume() => _player.resume();
+  Future<Duration?> getCurrentPosition() => _player.getCurrentPosition();
 
   Future<void> _playAt(int i) async {
     if (i < 0 || i >= queue.length) return;

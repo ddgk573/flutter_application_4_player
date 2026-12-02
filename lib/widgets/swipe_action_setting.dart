@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_application_4_player/core/app_state.dart';
 
 class SwipeActionSetting extends StatelessWidget {
-  final String title;
+  final Widget title;
   final ValueNotifier<SwipeSongAction> notifier;
   final SwipeDirection direction;
 
@@ -28,7 +28,7 @@ class SwipeActionSetting extends StatelessWidget {
       valueListenable: notifier,
       builder: (_, action, _) {
         return ListTile(
-          title: Text(title),
+          title: title,
           trailing: DropdownButton<SwipeSongAction>(
             value: action,
             underline: const SizedBox.shrink(),
