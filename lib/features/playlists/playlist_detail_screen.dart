@@ -24,7 +24,7 @@ class PlaylistDetailScreen extends StatelessWidget {
     int start,
   ) async {
     await PlayerController.instance.playQueue(songs, start);
-    currentTab.value = 0;
+    currentTab.value = 1;
     if (context.mounted) {
       Navigator.of(context).popUntil((route) => route.isFirst);
     }
