@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_application_4_player/main.dart';
 import 'package:flutter_application_4_player/core/app_state.dart';
 import 'package:flutter_application_4_player/widgets/swipe_action_setting.dart';
 

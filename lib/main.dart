@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -14,11 +15,9 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await loadSwipeSettings();
   await initAudioService();
-  if (Platform.isAndroid) await Permission.notification.request();
   runApp(const MyApp());
+  if (Platform.isAndroid) unawaited(Permission.notification.request());
 }
-
-final ValueNotifier<ThemeMode> themeNotifier = ValueNotifier(ThemeMode.dark);
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
@@ -29,11 +28,11 @@ class MyApp extends StatelessWidget {
       valueListenable: themeNotifier,
       builder: (_, currentMode, _) {
         return MaterialApp(
-          title: 'Flutter Demo',
+          title: 'Музыкальный плеер',
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
           themeMode: currentMode,
-          home: const MyHomePage(title: 'Flutter Demo Home Page'),
+          home: const MyHomePage(),
         );
       },
     );
@@ -41,9 +40,7 @@ class MyApp extends StatelessWidget {
 }
 
 class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
-
-  final String title;
+  const MyHomePage({super.key});
 
   @override
   State<MyHomePage> createState() => _MyHomePageState();
@@ -89,15 +86,15 @@ class _MyHomePageState extends State<MyHomePage> {
             items: const [
               BottomNavigationBarItem(
                 icon: Icon(Icons.library_music),
-                label: 'Playlists',
+                label: 'Плейлисты',
               ),
               BottomNavigationBarItem(
                 icon: Icon(Icons.play_circle_fill),
-                label: 'Play',
+                label: 'Плеер',
               ),
               BottomNavigationBarItem(
                 icon: Icon(Icons.settings),
-                label: 'Settings',
+                label: 'Настройки',
               ),
             ],
           ),

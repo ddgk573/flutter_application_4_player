@@ -177,7 +177,7 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
                   child: FilledButton.icon(
                     onPressed: _songs.isEmpty ? null : () => _play(0),
                     icon: const Icon(Icons.play_arrow),
-                    label: const Text('Play'),
+                    label: const Text('Воспроизвести'),
                   ),
                 ),
                 const SizedBox(width: 12),

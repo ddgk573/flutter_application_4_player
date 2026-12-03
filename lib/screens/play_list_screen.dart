@@ -159,8 +159,11 @@ class _PlayListScreenState extends State<PlayListScreen> {
       ),
       floatingActionButton: FloatingActionButton(
         tooltip: 'Добавить песню',
-        onPressed: () =>
-            showDialog(context: context, builder: (_) => const AddSongDialog()),
+        onPressed: () => showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => const AddSongDialog(),
+        ),
         child: const Icon(Icons.add),
       ),
     );

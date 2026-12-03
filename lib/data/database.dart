@@ -3,12 +3,6 @@ import 'package:drift_flutter/drift_flutter.dart';
 
 import 'song_view.dart';
 
-import 'dart:io';
-
-import 'package:file_picker/file_picker.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
-
 export 'song_view.dart';
 
 part 'database.g.dart';
@@ -275,22 +269,6 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
-  Future<String?> pickAndSave(FileType type, String subfolder) async {
-    final file = await FilePicker.pickFile(type: type);
-    final sourcePath = file?.path;
-    if (sourcePath == null) return null;
-
-    final dir = await getApplicationDocumentsDirectory();
-    final folder = Directory(p.join(dir.path, subfolder));
-    await folder.create(recursive: true);
-
-    final newPath = p.join(
-      folder.path,
-      '${DateTime.now().millisecondsSinceEpoch}_${p.basename(sourcePath)}',
-    );
-    await File(sourcePath).copy(newPath);
-    return newPath;
-  }
 }
 
 final db = AppDatabase();

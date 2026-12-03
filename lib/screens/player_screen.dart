@@ -31,7 +31,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
         return Column(
           children: [
             const SizedBox(height: 16),
-            SongCover(path: song?.coverPath, size: 240),
+            SongCover(
+              path: song?.coverPath,
+              size: (MediaQuery.sizeOf(context).height * 0.3)
+                  .clamp(96.0, 240.0)
+                  .toDouble(),
+            ),
             const SizedBox(height: 12),
             Text(
               song?.songName ?? 'Ничего не играет',
