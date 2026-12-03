@@ -4,8 +4,21 @@ import 'package:flutter_application_4_player/features/player/player.dart';
 import 'package:flutter_application_4_player/widgets/song_cover.dart';
 import 'package:flutter_application_4_player/widgets/seek_bar.dart';
 
-class PlayerScreen extends StatelessWidget {
+class PlayerScreen extends StatefulWidget {
   const PlayerScreen({super.key});
+
+  @override
+  State<PlayerScreen> createState() => _PlayerScreenState();
+}
+
+class _PlayerScreenState extends State<PlayerScreen> {
+  late final Stream<List<SongView>> _allSongs;
+
+  @override
+  void initState() {
+    super.initState();
+    _allSongs = db.watchAllSongs();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -30,6 +43,11 @@ class PlayerScreen extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 IconButton(
+                  tooltip: 'Перемешать очередь',
+                  icon: const Icon(Icons.shuffle),
+                  onPressed: c.queue.length < 2 ? null : c.shuffleQueue,
+                ),
+                IconButton(
                   iconSize: 36,
                   icon: const Icon(Icons.skip_previous),
                   onPressed: c.queue.isEmpty ? null : c.prev,
@@ -49,9 +67,9 @@ class PlayerScreen extends StatelessWidget {
             const Divider(),
             Expanded(
               child: c.queue.isNotEmpty
-                  ? _songList(c, c.queue, highlight: true)
+                  ? _queueList(c)
                   : StreamBuilder<List<SongView>>(
-                      stream: db.watchAllSongs(),
+                      stream: _allSongs,
                       builder: (_, snap) {
                         final all = snap.data ?? [];
                         if (all.isEmpty) {
@@ -62,6 +80,29 @@ class PlayerScreen extends StatelessWidget {
                     ),
             ),
           ],
+        );
+      },
+    );
+  }
+
+  Widget _queueList(PlayerController c) {
+    return ReorderableListView.builder(
+      buildDefaultDragHandles: false,
+      itemCount: c.queue.length,
+      onReorderItem: c.moveInQueue,
+      itemBuilder: (_, i) {
+        final song = c.queue[i];
+        return ListTile(
+          key: ValueKey(song.id),
+          selected: i == c.index,
+          leading: SongCover(path: song.coverPath),
+          title: Text(song.songName),
+          subtitle: Text(song.authorName),
+          trailing: ReorderableDragStartListener(
+            index: i,
+            child: const Icon(Icons.drag_handle),
+          ),
+          onTap: () => c.playQueue(c.queue, i),
         );
       },
     );

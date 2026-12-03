@@ -38,6 +38,7 @@ class Playlists extends Table {
   TextColumn get name => text().withLength(min: 1, max: 100)();
   TextColumn get coverPath => text().nullable()();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+  IntColumn get position => integer().withDefault(const Constant(0))();
 }
 
 class PlaylistSongs extends Table {
@@ -56,11 +57,17 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(driftDatabase(name: 'app_db'));
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) => m.createAll(),
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await m.addColumn(playlists, playlists.position);
+        await customStatement('UPDATE playlists SET position = id');
+      }
+    },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
     },
@@ -93,7 +100,10 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Future<int> createPlaylist(String name) => customInsert(
-    'INSERT INTO playlists (name) VALUES (?)',
+    '''
+    INSERT INTO playlists (name, position)
+    VALUES (?, (SELECT COALESCE(MAX(position), -1) + 1 FROM playlists))
+    ''',
     variables: [Variable.withString(name)],
     updates: {playlists},
   );
@@ -113,7 +123,7 @@ class AppDatabase extends _$AppDatabase {
       FROM playlists p
       LEFT JOIN playlist_songs ps ON ps.playlist_id = p.id
       GROUP BY p.id
-      ORDER BY p.created_at DESC
+      ORDER BY p.position, p.id
       ''',
     readsFrom: {playlists, playlistSongs},
   ).watch();
@@ -164,11 +174,24 @@ class AppDatabase extends _$AppDatabase {
       );
 
   Future<int> deletePlaylist(int id) => customUpdate(
-    'DELETE FROM playlists WHERE id = ?', // связи удалятся каскадом
+    'DELETE FROM playlists WHERE id = ?',
     variables: [Variable.withInt(id)],
     updates: {playlists, playlistSongs},
     updateKind: UpdateKind.delete,
   );
+
+  Future<void> reorderPlaylists(List<int> orderedIds) {
+    return transaction(() async {
+      for (var i = 0; i < orderedIds.length; i++) {
+        await customUpdate(
+          'UPDATE playlists SET position = ? WHERE id = ?',
+          variables: [Variable.withInt(i), Variable.withInt(orderedIds[i])],
+          updates: {playlists},
+          updateKind: UpdateKind.update,
+        );
+      }
+    });
+  }
 
   Future<int> incrementListens(int songId) => customUpdate(
     'UPDATE songs SET listens_all = listens_all + 1 WHERE id = ?',
