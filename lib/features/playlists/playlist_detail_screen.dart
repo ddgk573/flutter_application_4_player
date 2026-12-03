@@ -193,7 +193,19 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
           ),
           Expanded(
             child: _songs.isEmpty
-                ? const Center(child: Text('Здесь пока нет песен'))
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('В плейлисте пока нет песен'),
+                        if (_reorderable)
+                          TextButton(
+                            onPressed: _addSongs,
+                            child: const Text('Добавить'),
+                          ),
+                      ],
+                    ),
+                  )
                 : _reorderable
                 ? ReorderableListView.builder(
                     buildDefaultDragHandles: false,
