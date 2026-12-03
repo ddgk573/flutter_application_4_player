@@ -25,11 +25,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               builder: (_, currentMode, _) {
                 return Switch(
                   value: currentMode == ThemeMode.dark,
-                  onChanged: (bool isDark) {
-                    themeNotifier.value = isDark
-                        ? ThemeMode.dark
-                        : ThemeMode.light;
-                  },
+                  onChanged: (bool isDark) => setThemeMode(
+                    isDark ? ThemeMode.dark : ThemeMode.light,
+                  ),
                 );
               },
             ),

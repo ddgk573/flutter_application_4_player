@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_application_4_player/core/app_state.dart';
 import 'package:flutter_application_4_player/data/database.dart';
 import 'package:flutter_application_4_player/features/player/player.dart';
+import 'package:flutter_application_4_player/features/playlists/add_song_dialog.dart';
 import 'package:flutter_application_4_player/features/songs/delete_song.dart';
 import 'package:flutter_application_4_player/widgets/song_cover.dart';
 import 'package:flutter_application_4_player/widgets/swipe_song_tile.dart';
@@ -97,6 +98,17 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
           return ListView(
             children: [
               const ListTile(title: Text('Добавить в плейлист')),
+              ListTile(
+                leading: const Icon(Icons.library_add),
+                title: const Text('Импортировать новую песню'),
+                onTap: () => showDialog(
+                  context: context,
+                  barrierDismissible: false,
+                  builder: (_) => AddSongDialog(
+                    playlistId: widget.playlistId,
+                  ),
+                ),
+              ),
               if (available.isEmpty)
                 const ListTile(title: Text('Все песни уже добавлены')),
               for (final song in available)
