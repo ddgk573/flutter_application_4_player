@@ -1,7 +1,9 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const int kPlayerTab = 1;
+
+final ValueNotifier<ThemeMode> themeNotifier = ValueNotifier(ThemeMode.dark);
 
 final ValueNotifier<int> currentTab = ValueNotifier<int>(kPlayerTab);
 
@@ -15,6 +17,7 @@ enum SwipeSongAction {
 const _leftSwipeKey = 'swipe_left_action';
 const _rightSwipeKey = 'swipe_right_action';
 const _lastPlaylistKey = 'last_playlist_id';
+const _themeModeKey = 'theme_mode';
 
 final ValueNotifier<SwipeSongAction> leftSwipeAction = ValueNotifier(
   SwipeSongAction.none,
@@ -36,6 +39,18 @@ Future<void> loadSwipeSettings() async {
   leftSwipeAction.value = _decodeSwipeAction(prefs.getString(_leftSwipeKey));
   rightSwipeAction.value = _decodeSwipeAction(prefs.getString(_rightSwipeKey));
   lastPlaylistId.value = prefs.getInt(_lastPlaylistKey);
+  themeNotifier.value = prefs.getString(_themeModeKey) == 'light'
+      ? ThemeMode.light
+      : ThemeMode.dark;
+}
+
+Future<void> setThemeMode(ThemeMode mode) async {
+  themeNotifier.value = mode;
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.setString(
+    _themeModeKey,
+    mode == ThemeMode.light ? 'light' : 'dark',
+  );
 }
 
 Future<void> setSwipeAction(

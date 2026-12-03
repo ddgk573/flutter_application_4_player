@@ -48,7 +48,7 @@ class MiniPlayer extends StatelessWidget {
                             ),
                             AutoScrollText(
                               song.authorName,
-                              style: Theme.of(context).textTheme.bodyLarge,
+                              style: Theme.of(context).textTheme.bodySmall,
                             ),
                           ],
                         ),

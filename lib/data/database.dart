@@ -3,12 +3,6 @@ import 'package:drift_flutter/drift_flutter.dart';
 
 import 'song_view.dart';
 
-import 'dart:io';
-
-import 'package:file_picker/file_picker.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
-
 export 'song_view.dart';
 
 part 'database.g.dart';
@@ -38,6 +32,7 @@ class Playlists extends Table {
   TextColumn get name => text().withLength(min: 1, max: 100)();
   TextColumn get coverPath => text().nullable()();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+  IntColumn get position => integer().withDefault(const Constant(0))();
 }
 
 class PlaylistSongs extends Table {
@@ -56,11 +51,17 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(driftDatabase(name: 'app_db'));
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) => m.createAll(),
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await m.addColumn(playlists, playlists.position);
+        await customStatement('UPDATE playlists SET position = id');
+      }
+    },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
     },
@@ -93,7 +94,10 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Future<int> createPlaylist(String name) => customInsert(
-    'INSERT INTO playlists (name) VALUES (?)',
+    '''
+    INSERT INTO playlists (name, position)
+    VALUES (?, (SELECT COALESCE(MAX(position), -1) + 1 FROM playlists))
+    ''',
     variables: [Variable.withString(name)],
     updates: {playlists},
   );
@@ -113,7 +117,7 @@ class AppDatabase extends _$AppDatabase {
       FROM playlists p
       LEFT JOIN playlist_songs ps ON ps.playlist_id = p.id
       GROUP BY p.id
-      ORDER BY p.created_at DESC
+      ORDER BY p.position, p.id
       ''',
     readsFrom: {playlists, playlistSongs},
   ).watch();
@@ -163,12 +167,57 @@ class AppDatabase extends _$AppDatabase {
         updateKind: UpdateKind.delete,
       );
 
+  Future<({String? audio, String? cover})?> deleteSong(int songId) async {
+    final row = await customSelect(
+      'SELECT audio_path, cover_path, author_id FROM songs WHERE id = ?',
+      variables: [Variable.withInt(songId)],
+    ).getSingleOrNull();
+    if (row == null) return null;
+
+    final authorId = row.read<int>('author_id');
+    final files = (
+      audio: row.read<String?>('audio_path'),
+      cover: row.read<String?>('cover_path'),
+    );
+
+    await transaction(() async {
+      await customUpdate(
+        'DELETE FROM songs WHERE id = ?',
+        variables: [Variable.withInt(songId)],
+        updates: {songs, playlistSongs},
+        updateKind: UpdateKind.delete,
+      );
+      await customUpdate(
+        'DELETE FROM authors WHERE id = ? '
+        'AND NOT EXISTS (SELECT 1 FROM songs WHERE author_id = ?)',
+        variables: [Variable.withInt(authorId), Variable.withInt(authorId)],
+        updates: {authors},
+        updateKind: UpdateKind.delete,
+      );
+    });
+
+    return files;
+  }
+
   Future<int> deletePlaylist(int id) => customUpdate(
-    'DELETE FROM playlists WHERE id = ?', // связи удалятся каскадом
+    'DELETE FROM playlists WHERE id = ?',
     variables: [Variable.withInt(id)],
     updates: {playlists, playlistSongs},
     updateKind: UpdateKind.delete,
   );
+
+  Future<void> reorderPlaylists(List<int> orderedIds) {
+    return transaction(() async {
+      for (var i = 0; i < orderedIds.length; i++) {
+        await customUpdate(
+          'UPDATE playlists SET position = ? WHERE id = ?',
+          variables: [Variable.withInt(i), Variable.withInt(orderedIds[i])],
+          updates: {playlists},
+          updateKind: UpdateKind.update,
+        );
+      }
+    });
+  }
 
   Future<int> incrementListens(int songId) => customUpdate(
     'UPDATE songs SET listens_all = listens_all + 1 WHERE id = ?',
@@ -220,22 +269,6 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
-  Future<String?> pickAndSave(FileType type, String subfolder) async {
-    final file = await FilePicker.pickFile(type: type);
-    final sourcePath = file?.path;
-    if (sourcePath == null) return null;
-
-    final dir = await getApplicationDocumentsDirectory();
-    final folder = Directory(p.join(dir.path, subfolder));
-    await folder.create(recursive: true);
-
-    final newPath = p.join(
-      folder.path,
-      '${DateTime.now().millisecondsSinceEpoch}_${p.basename(sourcePath)}',
-    );
-    await File(sourcePath).copy(newPath);
-    return newPath;
-  }
 }
 
 final db = AppDatabase();

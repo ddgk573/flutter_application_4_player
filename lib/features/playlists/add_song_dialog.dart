@@ -57,11 +57,32 @@ class _AddSongDialogState extends State<AddSongDialog> {
     super.dispose();
   }
 
+  Future<void> _deleteFile(String? path) async {
+    if (path == null) return;
+    try {
+      final file = File(path);
+      if (await file.exists()) await file.delete();
+    } catch (_) {}
+  }
+
+  Future<void> _cancel() async {
+    for (final path in [_audioPath, _coverPath]) {
+      await _deleteFile(path);
+    }
+    if (mounted) Navigator.pop(context);
+  }
+
   Future<void> _pickAudio() async {
     if (_readingMetadata) return;
     final path = await pickAndSave(FileType.audio, 'audio');
-    if (path == null || !mounted) return;
+    if (path == null) return;
+    if (!mounted) {
+      await _deleteFile(path);
+      return;
+    }
 
+    final oldAudioPath = _audioPath;
+    final oldCoverPath = _coverPath;
     setState(() {
       _audioPath = path;
       _name.clear();
@@ -70,6 +91,8 @@ class _AddSongDialogState extends State<AddSongDialog> {
       _readingMetadata = true;
       _error = null;
     });
+    if (oldAudioPath != path) await _deleteFile(oldAudioPath);
+    if (oldCoverPath != path) await _deleteFile(oldCoverPath);
 
     try {
       final metadata = await readSongMetadata(path);
@@ -114,7 +137,15 @@ class _AddSongDialogState extends State<AddSongDialog> {
   Future<void> _pickCover() async {
     if (_readingMetadata) return;
     final path = await pickAndSave(FileType.image, 'covers');
-    if (path != null && mounted) setState(() => _coverPath = path);
+    if (path == null) return;
+    if (!mounted) {
+      await _deleteFile(path);
+      return;
+    }
+
+    final oldCoverPath = _coverPath;
+    setState(() => _coverPath = path);
+    if (oldCoverPath != path) await _deleteFile(oldCoverPath);
   }
 
   Future<void> _save() async {
@@ -239,7 +270,7 @@ class _AddSongDialogState extends State<AddSongDialog> {
         TextButton(
           onPressed: _saving || _readingMetadata
               ? null
-              : () => Navigator.pop(context),
+              : _cancel,
           child: const Text('Отмена'),
         ),
         FilledButton(

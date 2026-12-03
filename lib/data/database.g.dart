@@ -661,8 +661,26 @@ class $PlaylistsTable extends Playlists
     requiredDuringInsert: false,
     defaultValue: currentDateAndTime,
   );
+  static const VerificationMeta _positionMeta = const VerificationMeta(
+    'position',
+  );
   @override
-  List<GeneratedColumn> get $columns => [id, name, coverPath, createdAt];
+  late final GeneratedColumn<int> position = GeneratedColumn<int>(
+    'position',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    coverPath,
+    createdAt,
+    position,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -698,6 +716,12 @@ class $PlaylistsTable extends Playlists
         createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
       );
     }
+    if (data.containsKey('position')) {
+      context.handle(
+        _positionMeta,
+        position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    }
     return context;
   }
 
@@ -723,6 +747,10 @@ class $PlaylistsTable extends Playlists
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
       )!,
+      position: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}position'],
+      )!,
     );
   }
 
@@ -737,11 +765,13 @@ class Playlist extends DataClass implements Insertable<Playlist> {
   final String name;
   final String? coverPath;
   final DateTime createdAt;
+  final int position;
   const Playlist({
     required this.id,
     required this.name,
     this.coverPath,
     required this.createdAt,
+    required this.position,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -752,6 +782,7 @@ class Playlist extends DataClass implements Insertable<Playlist> {
       map['cover_path'] = Variable<String>(coverPath);
     }
     map['created_at'] = Variable<DateTime>(createdAt);
+    map['position'] = Variable<int>(position);
     return map;
   }
 
@@ -763,6 +794,7 @@ class Playlist extends DataClass implements Insertable<Playlist> {
           ? const Value.absent()
           : Value(coverPath),
       createdAt: Value(createdAt),
+      position: Value(position),
     );
   }
 
@@ -776,6 +808,7 @@ class Playlist extends DataClass implements Insertable<Playlist> {
       name: serializer.fromJson<String>(json['name']),
       coverPath: serializer.fromJson<String?>(json['coverPath']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      position: serializer.fromJson<int>(json['position']),
     );
   }
   @override
@@ -786,6 +819,7 @@ class Playlist extends DataClass implements Insertable<Playlist> {
       'name': serializer.toJson<String>(name),
       'coverPath': serializer.toJson<String?>(coverPath),
       'createdAt': serializer.toJson<DateTime>(createdAt),
+      'position': serializer.toJson<int>(position),
     };
   }
 
@@ -794,11 +828,13 @@ class Playlist extends DataClass implements Insertable<Playlist> {
     String? name,
     Value<String?> coverPath = const Value.absent(),
     DateTime? createdAt,
+    int? position,
   }) => Playlist(
     id: id ?? this.id,
     name: name ?? this.name,
     coverPath: coverPath.present ? coverPath.value : this.coverPath,
     createdAt: createdAt ?? this.createdAt,
+    position: position ?? this.position,
   );
   Playlist copyWithCompanion(PlaylistsCompanion data) {
     return Playlist(
@@ -806,6 +842,7 @@ class Playlist extends DataClass implements Insertable<Playlist> {
       name: data.name.present ? data.name.value : this.name,
       coverPath: data.coverPath.present ? data.coverPath.value : this.coverPath,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      position: data.position.present ? data.position.value : this.position,
     );
   }
 
@@ -815,13 +852,14 @@ class Playlist extends DataClass implements Insertable<Playlist> {
           ..write('id: $id, ')
           ..write('name: $name, ')
           ..write('coverPath: $coverPath, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('position: $position')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, name, coverPath, createdAt);
+  int get hashCode => Object.hash(id, name, coverPath, createdAt, position);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -829,7 +867,8 @@ class Playlist extends DataClass implements Insertable<Playlist> {
           other.id == this.id &&
           other.name == this.name &&
           other.coverPath == this.coverPath &&
-          other.createdAt == this.createdAt);
+          other.createdAt == this.createdAt &&
+          other.position == this.position);
 }
 
 class PlaylistsCompanion extends UpdateCompanion<Playlist> {
@@ -837,29 +876,34 @@ class PlaylistsCompanion extends UpdateCompanion<Playlist> {
   final Value<String> name;
   final Value<String?> coverPath;
   final Value<DateTime> createdAt;
+  final Value<int> position;
   const PlaylistsCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
     this.coverPath = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.position = const Value.absent(),
   });
   PlaylistsCompanion.insert({
     this.id = const Value.absent(),
     required String name,
     this.coverPath = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.position = const Value.absent(),
   }) : name = Value(name);
   static Insertable<Playlist> custom({
     Expression<int>? id,
     Expression<String>? name,
     Expression<String>? coverPath,
     Expression<DateTime>? createdAt,
+    Expression<int>? position,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (name != null) 'name': name,
       if (coverPath != null) 'cover_path': coverPath,
       if (createdAt != null) 'created_at': createdAt,
+      if (position != null) 'position': position,
     });
   }
 
@@ -868,12 +912,14 @@ class PlaylistsCompanion extends UpdateCompanion<Playlist> {
     Value<String>? name,
     Value<String?>? coverPath,
     Value<DateTime>? createdAt,
+    Value<int>? position,
   }) {
     return PlaylistsCompanion(
       id: id ?? this.id,
       name: name ?? this.name,
       coverPath: coverPath ?? this.coverPath,
       createdAt: createdAt ?? this.createdAt,
+      position: position ?? this.position,
     );
   }
 
@@ -892,6 +938,9 @@ class PlaylistsCompanion extends UpdateCompanion<Playlist> {
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
+    if (position.present) {
+      map['position'] = Variable<int>(position.value);
+    }
     return map;
   }
 
@@ -901,7 +950,8 @@ class PlaylistsCompanion extends UpdateCompanion<Playlist> {
           ..write('id: $id, ')
           ..write('name: $name, ')
           ..write('coverPath: $coverPath, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('position: $position')
           ..write(')'))
         .toString();
   }
@@ -1866,12 +1916,14 @@ typedef $$PlaylistsTableCreateCompanionBuilder = PlaylistsCompanion Function({
   required String name,
   Value<String?> coverPath,
   Value<DateTime> createdAt,
+  Value<int> position,
 });
 typedef $$PlaylistsTableUpdateCompanionBuilder = PlaylistsCompanion Function({
   Value<int> id,
   Value<String> name,
   Value<String?> coverPath,
   Value<DateTime> createdAt,
+  Value<int> position,
 });
 
 final class $$PlaylistsTableReferences
@@ -1923,6 +1975,11 @@ class $$PlaylistsTableFilterComposer
 
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get position => $composableBuilder(
+    column: $table.position,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -1980,6 +2037,11 @@ class $$PlaylistsTableOrderingComposer
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$PlaylistsTableAnnotationComposer
@@ -2002,6 +2064,9 @@ class $$PlaylistsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get position =>
+      $composableBuilder(column: $table.position, builder: (column) => column);
 
   Expression<T> playlistSongsRefs<T extends Object>(
     Expression<T> Function($$PlaylistSongsTableAnnotationComposer a) f,
@@ -2061,11 +2126,13 @@ class $$PlaylistsTableTableManager
                 Value<String> name = const Value.absent(),
                 Value<String?> coverPath = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
+                Value<int> position = const Value.absent(),
               }) => PlaylistsCompanion(
                 id: id,
                 name: name,
                 coverPath: coverPath,
                 createdAt: createdAt,
+                position: position,
               ),
           createCompanionCallback:
               ({
@@ -2073,11 +2140,13 @@ class $$PlaylistsTableTableManager
                 required String name,
                 Value<String?> coverPath = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
+                Value<int> position = const Value.absent(),
               }) => PlaylistsCompanion.insert(
                 id: id,
                 name: name,
                 coverPath: coverPath,
                 createdAt: createdAt,
+                position: position,
               ),
           withReferenceMapper: (p0) => p0
               .map(

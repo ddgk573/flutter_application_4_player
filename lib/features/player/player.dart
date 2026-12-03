@@ -25,8 +25,64 @@ class PlayerController extends ChangeNotifier {
       (index >= 0 && index < queue.length) ? queue[index] : null;
 
   Future<void> playQueue(List<SongView> songs, int start) async {
-    queue = songs;
+    queue = List.of(songs);
     await _playAt(start);
+  }
+
+  Future<void> playShuffled(List<SongView> songs) async {
+    if (songs.isEmpty) return;
+    final shuffled = List.of(songs)..shuffle();
+    await playQueue(shuffled, 0);
+  }
+
+  void moveInQueue(int oldIndex, int newIndex) {
+    if (oldIndex == newIndex) return;
+
+    final item = queue.removeAt(oldIndex);
+    queue.insert(newIndex, item);
+
+    if (index == oldIndex) {
+      index = newIndex;
+    } else if (oldIndex < index && newIndex >= index) {
+      index--;
+    } else if (oldIndex > index && newIndex <= index) {
+      index++;
+    }
+
+    notifyListeners();
+  }
+
+  void shuffleQueue() {
+    if (queue.length < 2) return;
+    final playing = current;
+    final remaining = List.of(queue);
+    if (playing != null) remaining.removeAt(index);
+    remaining.shuffle();
+    queue = [?playing, ...remaining];
+    index = playing == null ? -1 : 0;
+    notifyListeners();
+  }
+
+  Future<void> onSongDeleted(int songId) async {
+    final songIndex = queue.indexWhere((song) => song.id == songId);
+    if (songIndex == -1) return;
+
+    final wasCurrent = songIndex == index;
+    queue = List.of(queue)..removeAt(songIndex);
+
+    if (wasCurrent) {
+      await _player.stop();
+      if (queue.isEmpty) {
+        index = -1;
+        isPlaying = false;
+        notifyListeners();
+      } else {
+        await _playAt(songIndex < queue.length ? songIndex : 0);
+      }
+    } else {
+      if (songIndex < index) index--;
+      notifyListeners();
+    }
   }
 
   Future<void> seek(Duration to) => _player.seek(to);
