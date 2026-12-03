@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_application_4_player/core/app_state.dart';
 import 'package:flutter_application_4_player/data/database.dart';
 import 'package:flutter_application_4_player/features/player/player.dart';
+import 'package:flutter_application_4_player/features/songs/delete_song.dart';
 import 'package:flutter_application_4_player/widgets/song_cover.dart';
 import 'package:flutter_application_4_player/widgets/swipe_song_tile.dart';
 
@@ -127,6 +128,7 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
       song: song,
       currentPlaylistId: widget.playlistId,
       onTap: () => _play(index),
+      onLongPress: () => confirmDeleteSong(context, song),
       trailing: _reorderable
           ? Row(
               mainAxisSize: MainAxisSize.min,
@@ -143,7 +145,11 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
                 ),
               ],
             )
-          : null,
+          : IconButton(
+              icon: const Icon(Icons.delete_outline),
+              tooltip: 'Удалить песню',
+              onPressed: () => confirmDeleteSong(context, song),
+            ),
     );
   }
 

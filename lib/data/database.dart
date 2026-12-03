@@ -173,6 +173,38 @@ class AppDatabase extends _$AppDatabase {
         updateKind: UpdateKind.delete,
       );
 
+  Future<({String? audio, String? cover})?> deleteSong(int songId) async {
+    final row = await customSelect(
+      'SELECT audio_path, cover_path, author_id FROM songs WHERE id = ?',
+      variables: [Variable.withInt(songId)],
+    ).getSingleOrNull();
+    if (row == null) return null;
+
+    final authorId = row.read<int>('author_id');
+    final files = (
+      audio: row.read<String?>('audio_path'),
+      cover: row.read<String?>('cover_path'),
+    );
+
+    await transaction(() async {
+      await customUpdate(
+        'DELETE FROM songs WHERE id = ?',
+        variables: [Variable.withInt(songId)],
+        updates: {songs, playlistSongs},
+        updateKind: UpdateKind.delete,
+      );
+      await customUpdate(
+        'DELETE FROM authors WHERE id = ? '
+        'AND NOT EXISTS (SELECT 1 FROM songs WHERE author_id = ?)',
+        variables: [Variable.withInt(authorId), Variable.withInt(authorId)],
+        updates: {authors},
+        updateKind: UpdateKind.delete,
+      );
+    });
+
+    return files;
+  }
+
   Future<int> deletePlaylist(int id) => customUpdate(
     'DELETE FROM playlists WHERE id = ?',
     variables: [Variable.withInt(id)],

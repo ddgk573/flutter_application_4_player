@@ -7,6 +7,7 @@ class SwipeSongTile extends StatelessWidget {
   final SongView song;
   final int? currentPlaylistId;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
   final Widget? trailing;
 
   const SwipeSongTile({
@@ -14,6 +15,7 @@ class SwipeSongTile extends StatelessWidget {
     required this.song,
     required this.currentPlaylistId,
     required this.onTap,
+    this.onLongPress,
     this.trailing,
   });
 
@@ -140,6 +142,7 @@ class SwipeSongTile extends StatelessWidget {
         title: Text(song.songName),
         subtitle: Text(song.authorName),
         onTap: onTap,
+        onLongPress: onLongPress,
         trailing: trailing,
       ),
     );

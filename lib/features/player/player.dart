@@ -63,6 +63,28 @@ class PlayerController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> onSongDeleted(int songId) async {
+    final songIndex = queue.indexWhere((song) => song.id == songId);
+    if (songIndex == -1) return;
+
+    final wasCurrent = songIndex == index;
+    queue = List.of(queue)..removeAt(songIndex);
+
+    if (wasCurrent) {
+      await _player.stop();
+      if (queue.isEmpty) {
+        index = -1;
+        isPlaying = false;
+        notifyListeners();
+      } else {
+        await _playAt(songIndex < queue.length ? songIndex : 0);
+      }
+    } else {
+      if (songIndex < index) index--;
+      notifyListeners();
+    }
+  }
+
   Future<void> seek(Duration to) => _player.seek(to);
   Future<void> pause() => _player.pause();
   Future<void> resume() => _player.resume();

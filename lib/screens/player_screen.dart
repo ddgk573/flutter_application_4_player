@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_4_player/data/database.dart';
 import 'package:flutter_application_4_player/features/player/player.dart';
-import 'package:flutter_application_4_player/widgets/song_cover.dart';
+import 'package:flutter_application_4_player/features/songs/delete_song.dart';
 import 'package:flutter_application_4_player/widgets/seek_bar.dart';
+import 'package:flutter_application_4_player/widgets/song_cover.dart';
 
 class PlayerScreen extends StatefulWidget {
   const PlayerScreen({super.key});
@@ -67,7 +68,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             const Divider(),
             Expanded(
               child: c.queue.isNotEmpty
-                  ? _queueList(c)
+                  ? _queueList(context, c)
                   : StreamBuilder<List<SongView>>(
                       stream: _allSongs,
                       builder: (_, snap) {
@@ -75,7 +76,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         if (all.isEmpty) {
                           return const Center(child: Text('Песен пока нет'));
                         }
-                        return _songList(c, all, highlight: false);
+                        return _songList(context, c, all, highlight: false);
                       },
                     ),
             ),
@@ -85,7 +86,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     );
   }
 
-  Widget _queueList(PlayerController c) {
+  Widget _queueList(BuildContext context, PlayerController c) {
     return ReorderableListView.builder(
       buildDefaultDragHandles: false,
       itemCount: c.queue.length,
@@ -103,12 +104,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
             child: const Icon(Icons.drag_handle),
           ),
           onTap: () => c.playQueue(c.queue, i),
+          onLongPress: () => confirmDeleteSong(context, song),
         );
       },
     );
   }
 
   Widget _songList(
+    BuildContext context,
     PlayerController c,
     List<SongView> songs, {
     required bool highlight,
@@ -121,6 +124,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         title: Text(songs[i].songName),
         subtitle: Text(songs[i].authorName),
         onTap: () => c.playQueue(songs, i),
+        onLongPress: () => confirmDeleteSong(context, songs[i]),
       ),
     );
   }
