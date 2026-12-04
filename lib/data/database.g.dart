@@ -263,18 +263,6 @@ class $SongsTable extends Songs with TableInfo<$SongsTable, Song> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
-  static const VerificationMeta _listensAllMeta = const VerificationMeta(
-    'listensAll',
-  );
-  @override
-  late final GeneratedColumn<int> listensAll = GeneratedColumn<int>(
-    'listens_all',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    defaultValue: const Constant(0),
-  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -282,7 +270,6 @@ class $SongsTable extends Songs with TableInfo<$SongsTable, Song> {
     authorId,
     audioPath,
     coverPath,
-    listensAll,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -327,12 +314,6 @@ class $SongsTable extends Songs with TableInfo<$SongsTable, Song> {
         coverPath.isAcceptableOrUnknown(data['cover_path']!, _coverPathMeta),
       );
     }
-    if (data.containsKey('listens_all')) {
-      context.handle(
-        _listensAllMeta,
-        listensAll.isAcceptableOrUnknown(data['listens_all']!, _listensAllMeta),
-      );
-    }
     return context;
   }
 
@@ -366,10 +347,6 @@ class $SongsTable extends Songs with TableInfo<$SongsTable, Song> {
         DriftSqlType.string,
         data['${effectivePrefix}cover_path'],
       ),
-      listensAll: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}listens_all'],
-      )!,
     );
   }
 
@@ -385,14 +362,12 @@ class Song extends DataClass implements Insertable<Song> {
   final int authorId;
   final String? audioPath;
   final String? coverPath;
-  final int listensAll;
   const Song({
     required this.id,
     required this.songName,
     required this.authorId,
     this.audioPath,
     this.coverPath,
-    required this.listensAll,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -406,7 +381,6 @@ class Song extends DataClass implements Insertable<Song> {
     if (!nullToAbsent || coverPath != null) {
       map['cover_path'] = Variable<String>(coverPath);
     }
-    map['listens_all'] = Variable<int>(listensAll);
     return map;
   }
 
@@ -421,7 +395,6 @@ class Song extends DataClass implements Insertable<Song> {
       coverPath: coverPath == null && nullToAbsent
           ? const Value.absent()
           : Value(coverPath),
-      listensAll: Value(listensAll),
     );
   }
 
@@ -436,7 +409,6 @@ class Song extends DataClass implements Insertable<Song> {
       authorId: serializer.fromJson<int>(json['authorId']),
       audioPath: serializer.fromJson<String?>(json['audioPath']),
       coverPath: serializer.fromJson<String?>(json['coverPath']),
-      listensAll: serializer.fromJson<int>(json['listensAll']),
     );
   }
   @override
@@ -448,7 +420,6 @@ class Song extends DataClass implements Insertable<Song> {
       'authorId': serializer.toJson<int>(authorId),
       'audioPath': serializer.toJson<String?>(audioPath),
       'coverPath': serializer.toJson<String?>(coverPath),
-      'listensAll': serializer.toJson<int>(listensAll),
     };
   }
 
@@ -458,14 +429,12 @@ class Song extends DataClass implements Insertable<Song> {
     int? authorId,
     Value<String?> audioPath = const Value.absent(),
     Value<String?> coverPath = const Value.absent(),
-    int? listensAll,
   }) => Song(
     id: id ?? this.id,
     songName: songName ?? this.songName,
     authorId: authorId ?? this.authorId,
     audioPath: audioPath.present ? audioPath.value : this.audioPath,
     coverPath: coverPath.present ? coverPath.value : this.coverPath,
-    listensAll: listensAll ?? this.listensAll,
   );
   Song copyWithCompanion(SongsCompanion data) {
     return Song(
@@ -474,9 +443,6 @@ class Song extends DataClass implements Insertable<Song> {
       authorId: data.authorId.present ? data.authorId.value : this.authorId,
       audioPath: data.audioPath.present ? data.audioPath.value : this.audioPath,
       coverPath: data.coverPath.present ? data.coverPath.value : this.coverPath,
-      listensAll: data.listensAll.present
-          ? data.listensAll.value
-          : this.listensAll,
     );
   }
 
@@ -487,15 +453,13 @@ class Song extends DataClass implements Insertable<Song> {
           ..write('songName: $songName, ')
           ..write('authorId: $authorId, ')
           ..write('audioPath: $audioPath, ')
-          ..write('coverPath: $coverPath, ')
-          ..write('listensAll: $listensAll')
+          ..write('coverPath: $coverPath')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, songName, authorId, audioPath, coverPath, listensAll);
+  int get hashCode => Object.hash(id, songName, authorId, audioPath, coverPath);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -504,8 +468,7 @@ class Song extends DataClass implements Insertable<Song> {
           other.songName == this.songName &&
           other.authorId == this.authorId &&
           other.audioPath == this.audioPath &&
-          other.coverPath == this.coverPath &&
-          other.listensAll == this.listensAll);
+          other.coverPath == this.coverPath);
 }
 
 class SongsCompanion extends UpdateCompanion<Song> {
@@ -514,14 +477,12 @@ class SongsCompanion extends UpdateCompanion<Song> {
   final Value<int> authorId;
   final Value<String?> audioPath;
   final Value<String?> coverPath;
-  final Value<int> listensAll;
   const SongsCompanion({
     this.id = const Value.absent(),
     this.songName = const Value.absent(),
     this.authorId = const Value.absent(),
     this.audioPath = const Value.absent(),
     this.coverPath = const Value.absent(),
-    this.listensAll = const Value.absent(),
   });
   SongsCompanion.insert({
     this.id = const Value.absent(),
@@ -529,7 +490,6 @@ class SongsCompanion extends UpdateCompanion<Song> {
     required int authorId,
     this.audioPath = const Value.absent(),
     this.coverPath = const Value.absent(),
-    this.listensAll = const Value.absent(),
   }) : songName = Value(songName),
        authorId = Value(authorId);
   static Insertable<Song> custom({
@@ -538,7 +498,6 @@ class SongsCompanion extends UpdateCompanion<Song> {
     Expression<int>? authorId,
     Expression<String>? audioPath,
     Expression<String>? coverPath,
-    Expression<int>? listensAll,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -546,7 +505,6 @@ class SongsCompanion extends UpdateCompanion<Song> {
       if (authorId != null) 'author_id': authorId,
       if (audioPath != null) 'audio_path': audioPath,
       if (coverPath != null) 'cover_path': coverPath,
-      if (listensAll != null) 'listens_all': listensAll,
     });
   }
 
@@ -556,7 +514,6 @@ class SongsCompanion extends UpdateCompanion<Song> {
     Value<int>? authorId,
     Value<String?>? audioPath,
     Value<String?>? coverPath,
-    Value<int>? listensAll,
   }) {
     return SongsCompanion(
       id: id ?? this.id,
@@ -564,7 +521,6 @@ class SongsCompanion extends UpdateCompanion<Song> {
       authorId: authorId ?? this.authorId,
       audioPath: audioPath ?? this.audioPath,
       coverPath: coverPath ?? this.coverPath,
-      listensAll: listensAll ?? this.listensAll,
     );
   }
 
@@ -586,9 +542,6 @@ class SongsCompanion extends UpdateCompanion<Song> {
     if (coverPath.present) {
       map['cover_path'] = Variable<String>(coverPath.value);
     }
-    if (listensAll.present) {
-      map['listens_all'] = Variable<int>(listensAll.value);
-    }
     return map;
   }
 
@@ -599,8 +552,7 @@ class SongsCompanion extends UpdateCompanion<Song> {
           ..write('songName: $songName, ')
           ..write('authorId: $authorId, ')
           ..write('audioPath: $audioPath, ')
-          ..write('coverPath: $coverPath, ')
-          ..write('listensAll: $listensAll')
+          ..write('coverPath: $coverPath')
           ..write(')'))
         .toString();
   }
@@ -1498,7 +1450,6 @@ typedef $$SongsTableCreateCompanionBuilder = SongsCompanion Function({
   required int authorId,
   Value<String?> audioPath,
   Value<String?> coverPath,
-  Value<int> listensAll,
 });
 typedef $$SongsTableUpdateCompanionBuilder = SongsCompanion Function({
   Value<int> id,
@@ -1506,7 +1457,6 @@ typedef $$SongsTableUpdateCompanionBuilder = SongsCompanion Function({
   Value<int> authorId,
   Value<String?> audioPath,
   Value<String?> coverPath,
-  Value<int> listensAll,
 });
 
 final class $$SongsTableReferences
@@ -1574,11 +1524,6 @@ class $$SongsTableFilterComposer extends Composer<_$AppDatabase, $SongsTable> {
 
   ColumnFilters<String> get coverPath => $composableBuilder(
     column: $table.coverPath,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<int> get listensAll => $composableBuilder(
-    column: $table.listensAll,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -1660,11 +1605,6 @@ class $$SongsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get listensAll => $composableBuilder(
-    column: $table.listensAll,
-    builder: (column) => ColumnOrderings(column),
-  );
-
   $$AuthorsTableOrderingComposer get authorId {
     final $$AuthorsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -1709,11 +1649,6 @@ class $$SongsTableAnnotationComposer
 
   GeneratedColumn<String> get coverPath =>
       $composableBuilder(column: $table.coverPath, builder: (column) => column);
-
-  GeneratedColumn<int> get listensAll => $composableBuilder(
-    column: $table.listensAll,
-    builder: (column) => column,
-  );
 
   $$AuthorsTableAnnotationComposer get authorId {
     final $$AuthorsTableAnnotationComposer composer = $composerBuilder(
@@ -1797,14 +1732,12 @@ class $$SongsTableTableManager
                 Value<int> authorId = const Value.absent(),
                 Value<String?> audioPath = const Value.absent(),
                 Value<String?> coverPath = const Value.absent(),
-                Value<int> listensAll = const Value.absent(),
               }) => SongsCompanion(
                 id: id,
                 songName: songName,
                 authorId: authorId,
                 audioPath: audioPath,
                 coverPath: coverPath,
-                listensAll: listensAll,
               ),
           createCompanionCallback:
               ({
@@ -1813,14 +1746,12 @@ class $$SongsTableTableManager
                 required int authorId,
                 Value<String?> audioPath = const Value.absent(),
                 Value<String?> coverPath = const Value.absent(),
-                Value<int> listensAll = const Value.absent(),
               }) => SongsCompanion.insert(
                 id: id,
                 songName: songName,
                 authorId: authorId,
                 audioPath: audioPath,
                 coverPath: coverPath,
-                listensAll: listensAll,
               ),
           withReferenceMapper: (p0) => p0
               .map(

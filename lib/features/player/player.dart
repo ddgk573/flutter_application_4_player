@@ -102,7 +102,6 @@ class PlayerController extends ChangeNotifier {
     isPlaying = false;
 
     notifyListeners();
-    final song = queue[i];
     final path = queue[i].audioPath;
     try {
       await _player.stop();
@@ -123,12 +122,6 @@ class PlayerController extends ChangeNotifier {
     } on Object catch (e) {
       _showPlaybackError('Не удалось воспроизвести песню', e);
       return;
-    }
-
-    try {
-      await db.incrementListens(song.id);
-    } on Object catch (e) {
-      _showPlaybackError('Не удалось обновить число прослушиваний', e);
     }
   }
 
