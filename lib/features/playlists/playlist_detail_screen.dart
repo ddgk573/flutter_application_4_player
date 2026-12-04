@@ -88,48 +88,61 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
   void _addSongs() {
     showModalBottomSheet(
       context: context,
-      builder: (ctx) => StreamBuilder<List<SongView>>(
-        stream: db.watchAllSongs(),
-        builder: (_, snap) {
-          final inPlaylist = _songs.map((song) => song.id).toSet();
-          final available = (snap.data ?? [])
-              .where((song) => !inPlaylist.contains(song.id))
-              .toList();
-          return ListView(
-            children: [
-              const ListTile(title: Text('Добавить в плейлист')),
-              ListTile(
-                leading: const Icon(Icons.library_add),
-                title: const Text('Импортировать новую песню'),
-                onTap: () => showDialog(
-                  context: context,
-                  barrierDismissible: false,
-                  builder: (_) => AddSongDialog(
-                    playlistId: widget.playlistId,
+      builder: (sheetContext) {
+        final added = <int>{};
+        return StatefulBuilder(
+          builder: (context, setSheetState) => StreamBuilder<List<SongView>>(
+            stream: db.watchAllSongs(),
+            builder: (_, snap) {
+              final inPlaylist = {..._songs.map((song) => song.id), ...added};
+              final available = (snap.data ?? [])
+                  .where((song) => !inPlaylist.contains(song.id))
+                  .toList();
+              return ListView(
+                children: [
+                  const ListTile(title: Text('Добавить в плейлист')),
+                  ListTile(
+                    leading: const Icon(Icons.library_add),
+                    title: const Text('Импортировать новую песню'),
+                    onTap: () => showDialog(
+                      context: context,
+                      barrierDismissible: false,
+                      builder: (_) =>
+                          AddSongDialog(playlistId: widget.playlistId),
+                    ),
                   ),
-                ),
-              ),
-              if (available.isEmpty)
-                const ListTile(title: Text('Все песни уже добавлены')),
-              for (final song in available)
-                ListTile(
-                  leading: SongCover(path: song.coverPath),
-                  title: Text(song.songName),
-                  subtitle: Text(song.authorName),
-                  trailing: const Icon(Icons.add),
-                  onTap: () async {
-                    await db.addSongToPlaylist(widget.playlistId!, song.id);
-                    if (ctx.mounted) {
-                      ScaffoldMessenger.of(ctx).showSnackBar(
-                        SnackBar(content: Text('«${song.songName}» добавлена')),
-                      );
-                    }
-                  },
-                ),
-            ],
-          );
-        },
-      ),
+                  if (available.isEmpty)
+                    const ListTile(title: Text('Все песни уже добавлены')),
+                  for (final song in available)
+                    ListTile(
+                      leading: SongCover(path: song.coverPath),
+                      title: Text(song.songName),
+                      subtitle: Text(song.authorName),
+                      trailing: const Icon(Icons.add),
+                      onTap: () async {
+                        final wasAdded = await db.addSongToPlaylist(
+                          widget.playlistId!,
+                          song.id,
+                        );
+                        if (!sheetContext.mounted) return;
+                        setSheetState(() => added.add(song.id));
+                        ScaffoldMessenger.of(sheetContext).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              wasAdded
+                                  ? '«${song.songName}» добавлена'
+                                  : '«${song.songName}» уже в плейлисте',
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                ],
+              );
+            },
+          ),
+        );
+      },
     );
   }
 

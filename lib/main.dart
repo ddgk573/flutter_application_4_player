@@ -28,6 +28,7 @@ class MyApp extends StatelessWidget {
       valueListenable: themeNotifier,
       builder: (_, currentMode, _) {
         return MaterialApp(
+          scaffoldMessengerKey: scaffoldMessengerKey,
           title: 'Музыкальный плеер',
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,

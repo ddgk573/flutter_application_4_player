@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_application_4_player/core/app_state.dart';
 import 'package:flutter_application_4_player/data/database.dart';
 
 class PlayerController extends ChangeNotifier {
@@ -96,19 +99,45 @@ class PlayerController extends ChangeNotifier {
     index = i;
     position.value = Duration.zero;
     duration.value = Duration.zero;
+    isPlaying = false;
 
     notifyListeners();
+    final song = queue[i];
     final path = queue[i].audioPath;
+    try {
+      await _player.stop();
+    } on Object catch (e) {
+      _showPlaybackError('Не удалось остановить предыдущее воспроизведение', e);
+      return;
+    }
     if (path == null) {
-      debugPrint('У песни нет аудиофайла');
+      _showPlaybackError('У выбранной песни отсутствует аудиофайл');
       return;
     }
     try {
+      if (!await File(path).exists()) {
+        _showPlaybackError('Аудиофайл не найден. Проверьте путь к файлу.');
+        return;
+      }
       await _player.play(DeviceFileSource(path));
-      db.incrementListens(queue[i].id);
-    } catch (e) {
-      debugPrint('Ошибка воспроизведения: $e');
+    } on Object catch (e) {
+      _showPlaybackError('Не удалось воспроизвести песню', e);
+      return;
     }
+
+    try {
+      await db.incrementListens(song.id);
+    } on Object catch (e) {
+      _showPlaybackError('Не удалось обновить число прослушиваний', e);
+    }
+  }
+
+  void _showPlaybackError(String message, [Object? error]) {
+    if (error != null) debugPrint('$message: $error');
+    scaffoldMessengerKey.currentState?.showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+    notifyListeners();
   }
 
   Future<void> toggle() async {
