@@ -159,6 +159,22 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
+  Future<int> addAllSongsToPlaylist(int playlistId) {
+    return transaction(() async {
+      final rows = await customSelect(
+        'SELECT id FROM songs ORDER BY song_name',
+        readsFrom: {songs},
+      ).get();
+      var added = 0;
+      for (final row in rows) {
+        if (await addSongToPlaylist(playlistId, row.read<int>('id'))) {
+          added++;
+        }
+      }
+      return added;
+    });
+  }
+
   Future<int> removeSongFromPlaylist(int playlistId, int songId) =>
       customUpdate(
         'DELETE FROM playlist_songs WHERE playlist_id = ? AND song_id = ?',
