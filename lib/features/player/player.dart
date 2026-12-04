@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_application_4_player/core/app_state.dart';
 import 'package:flutter_application_4_player/data/database.dart';
 
 class PlayerController extends ChangeNotifier {
@@ -20,6 +23,9 @@ class PlayerController extends ChangeNotifier {
   List<SongView> queue = [];
   int index = -1;
   bool isPlaying = false;
+  bool _isChangingTrack = false;
+  String? _lastPlaybackError;
+  DateTime? _lastPlaybackErrorAt;
 
   SongView? get current =>
       (index >= 0 && index < queue.length) ? queue[index] : null;
@@ -92,23 +98,58 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> _playAt(int i) async {
     if (i < 0 || i >= queue.length) return;
+    if (_isChangingTrack) return;
 
+    _isChangingTrack = true;
     index = i;
     position.value = Duration.zero;
     duration.value = Duration.zero;
+    isPlaying = false;
 
     notifyListeners();
     final path = queue[i].audioPath;
+    try {
+      await _player.stop();
+    } on Object catch (e) {
+      _showPlaybackError('Не удалось остановить предыдущее воспроизведение', e);
+      _isChangingTrack = false;
+      return;
+    }
     if (path == null) {
-      debugPrint('У песни нет аудиофайла');
+      _showPlaybackError('У выбранной песни отсутствует аудиофайл');
+      _isChangingTrack = false;
       return;
     }
     try {
+      if (!await File(path).exists()) {
+        _showPlaybackError('Аудиофайл не найден. Проверьте путь к файлу.');
+        _isChangingTrack = false;
+        return;
+      }
       await _player.play(DeviceFileSource(path));
-      db.incrementListens(queue[i].id);
-    } catch (e) {
-      debugPrint('Ошибка воспроизведения: $e');
+    } on Object catch (e) {
+      _showPlaybackError('Не удалось воспроизвести песню', e);
+      _isChangingTrack = false;
+      return;
     }
+    _isChangingTrack = false;
+  }
+
+  void _showPlaybackError(String message, [Object? error]) {
+    if (error != null) debugPrint('$message: $error');
+    final now = DateTime.now();
+    final isCooldownActive =
+        _lastPlaybackError == message &&
+        _lastPlaybackErrorAt != null &&
+        now.difference(_lastPlaybackErrorAt!) < const Duration(seconds: 5);
+    if (isCooldownActive) return;
+
+    _lastPlaybackError = message;
+    _lastPlaybackErrorAt = now;
+    scaffoldMessengerKey.currentState?.showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+    notifyListeners();
   }
 
   Future<void> toggle() async {

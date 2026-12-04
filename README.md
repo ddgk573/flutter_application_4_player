@@ -41,7 +41,7 @@ flowchart TD
 
     subgraph database["Схема Drift · data/database.dart"]
         authors["Authors\nid, name"]
-        songs["Songs\nid, songName, authorId,\naudioPath, coverPath, listensAll"]
+        songs["Songs\nid, songName, authorId,\naudioPath, coverPath"]
         playlistsTable["Playlists\nid, name, coverPath, createdAt, position"]
         playlistSongs["PlaylistSongs\nplaylistId, songId, position\nPK: playlistId + songId"]
         authors -->|"1 : N · authorId"| songs

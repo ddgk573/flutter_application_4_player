@@ -28,6 +28,7 @@ class SwipeSongTile extends StatelessWidget {
         content: TextField(
           controller: controller,
           autofocus: true,
+          maxLength: 100,
           decoration: const InputDecoration(labelText: 'Название'),
         ),
         actions: [

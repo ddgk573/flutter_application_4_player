@@ -26,8 +26,29 @@ class PlaylistDetailScreen extends StatefulWidget {
 class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
   List<SongView> _songs = [];
   StreamSubscription<List<SongView>>? _subscription;
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
 
   bool get _reorderable => widget.playlistId != null;
+  bool get _isSearching => _searchQuery.trim().isNotEmpty;
+
+  List<SongView> get _visibleSongs {
+    final terms = _searchQuery
+        .trim()
+        .toLowerCase()
+        .split(RegExp(r'\s+'))
+        .where((term) => term.isNotEmpty)
+        .toList();
+    if (terms.isEmpty) return _songs;
+
+    return _songs.where((song) {
+      final title = song.songName.toLowerCase();
+      final author = song.authorName.toLowerCase();
+      return terms.every(
+        (term) => title.contains(term) || author.contains(term),
+      );
+    }).toList();
+  }
 
   @override
   void initState() {
@@ -57,6 +78,7 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
   @override
   void dispose() {
     _subscription?.cancel();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -74,13 +96,13 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
   }
 
   Future<void> _play(int start) async {
-    await PlayerController.instance.playQueue(_songs, start);
+    await PlayerController.instance.playQueue(_visibleSongs, start);
     currentTab.value = kPlayerTab;
     if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
   Future<void> _playShuffled() async {
-    await PlayerController.instance.playShuffled(_songs);
+    await PlayerController.instance.playShuffled(_visibleSongs);
     currentTab.value = kPlayerTab;
     if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
   }
@@ -88,53 +110,87 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
   void _addSongs() {
     showModalBottomSheet(
       context: context,
-      builder: (ctx) => StreamBuilder<List<SongView>>(
-        stream: db.watchAllSongs(),
-        builder: (_, snap) {
-          final inPlaylist = _songs.map((song) => song.id).toSet();
-          final available = (snap.data ?? [])
-              .where((song) => !inPlaylist.contains(song.id))
-              .toList();
-          return ListView(
-            children: [
-              const ListTile(title: Text('Добавить в плейлист')),
-              ListTile(
-                leading: const Icon(Icons.library_add),
-                title: const Text('Импортировать новую песню'),
-                onTap: () => showDialog(
-                  context: context,
-                  barrierDismissible: false,
-                  builder: (_) => AddSongDialog(
-                    playlistId: widget.playlistId,
+      builder: (sheetContext) {
+        final added = <int>{};
+        return StatefulBuilder(
+          builder: (context, setSheetState) => StreamBuilder<List<SongView>>(
+            stream: db.watchAllSongs(),
+            builder: (_, snap) {
+              final inPlaylist = {..._songs.map((song) => song.id), ...added};
+              final available = (snap.data ?? [])
+                  .where((song) => !inPlaylist.contains(song.id))
+                  .toList();
+              return ListView(
+                children: [
+                  const ListTile(title: Text('Добавить в плейлист')),
+                  if (widget.playlistId != null)
+                    ListTile(
+                      leading: const Icon(Icons.library_add),
+                      title: const Text('Добавить все песни'),
+                      onTap: () async {
+                        final count = await db.addAllSongsToPlaylist(
+                          widget.playlistId!,
+                        );
+                        if (!sheetContext.mounted) return;
+                        Navigator.of(sheetContext).pop();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              count == 0
+                                  ? 'Все песни уже в плейлисте'
+                                  : 'Добавлено песен: $count',
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ListTile(
+                    leading: const Icon(Icons.library_add),
+                    title: const Text('Импортировать новую песню'),
+                    onTap: () => showDialog(
+                      context: context,
+                      barrierDismissible: false,
+                      builder: (_) =>
+                          AddSongDialog(playlistId: widget.playlistId),
+                    ),
                   ),
-                ),
-              ),
-              if (available.isEmpty)
-                const ListTile(title: Text('Все песни уже добавлены')),
-              for (final song in available)
-                ListTile(
-                  leading: SongCover(path: song.coverPath),
-                  title: Text(song.songName),
-                  subtitle: Text(song.authorName),
-                  trailing: const Icon(Icons.add),
-                  onTap: () async {
-                    await db.addSongToPlaylist(widget.playlistId!, song.id);
-                    if (ctx.mounted) {
-                      ScaffoldMessenger.of(ctx).showSnackBar(
-                        SnackBar(content: Text('«${song.songName}» добавлена')),
-                      );
-                    }
-                  },
-                ),
-            ],
-          );
-        },
-      ),
+                  if (available.isEmpty)
+                    const ListTile(title: Text('Все песни уже добавлены')),
+                  for (final song in available)
+                    ListTile(
+                      leading: SongCover(path: song.coverPath),
+                      title: Text(song.songName),
+                      subtitle: Text(song.authorName),
+                      trailing: const Icon(Icons.add),
+                      onTap: () async {
+                        final wasAdded = await db.addSongToPlaylist(
+                          widget.playlistId!,
+                          song.id,
+                        );
+                        if (!sheetContext.mounted) return;
+                        setSheetState(() => added.add(song.id));
+                        ScaffoldMessenger.of(sheetContext).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              wasAdded
+                                  ? '«${song.songName}» добавлена'
+                                  : '«${song.songName}» уже в плейлисте',
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                ],
+              );
+            },
+          ),
+        );
+      },
     );
   }
 
   Widget _songTile(int index) {
-    final song = _songs[index];
+    final song = _visibleSongs[index];
     return SwipeSongTile(
       key: ValueKey(song.id),
       song: song,
@@ -183,34 +239,66 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
         children: [
           Padding(
             padding: const EdgeInsets.all(12),
-            child: Row(
+            child: Column(
               children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: _songs.isEmpty ? null : () => _play(0),
-                    icon: const Icon(Icons.play_arrow),
-                    label: const Text('Воспроизвести'),
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: _visibleSongs.isEmpty
+                            ? null
+                            : () => _play(0),
+                        icon: const Icon(Icons.play_arrow),
+                        label: const Text('Воспроизвести'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton.tonalIcon(
+                        onPressed: _visibleSongs.isEmpty ? null : _playShuffled,
+                        icon: const Icon(Icons.shuffle),
+                        label: const Text('Перемешать'),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton.tonalIcon(
-                    onPressed: _songs.isEmpty ? null : _playShuffled,
-                    icon: const Icon(Icons.shuffle),
-                    label: const Text('Перемешать'),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _searchController,
+                  onChanged: (value) => setState(() => _searchQuery = value),
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
+                    labelText: 'Поиск по названию и автору',
+                    hintText: 'Название или автор',
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: _isSearching
+                        ? IconButton(
+                            tooltip: 'Очистить поиск',
+                            icon: const Icon(Icons.clear),
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() => _searchQuery = '');
+                            },
+                          )
+                        : null,
+                    border: const OutlineInputBorder(),
                   ),
                 ),
               ],
             ),
           ),
           Expanded(
-            child: _songs.isEmpty
+            child: _visibleSongs.isEmpty
                 ? Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Text('В плейлисте пока нет песен'),
-                        if (_reorderable)
+                        Text(
+                          _isSearching
+                              ? 'Ничего не найдено'
+                              : 'В плейлисте пока нет песен',
+                        ),
+                        if (_reorderable && !_isSearching)
                           TextButton(
                             onPressed: _addSongs,
                             child: const Text('Добавить'),
@@ -218,15 +306,15 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
                       ],
                     ),
                   )
-                : _reorderable
+                : _reorderable && !_isSearching
                 ? ReorderableListView.builder(
                     buildDefaultDragHandles: false,
-                    itemCount: _songs.length,
+                    itemCount: _visibleSongs.length,
                     onReorderItem: _reorder,
                     itemBuilder: (_, index) => _songTile(index),
                   )
                 : ListView.builder(
-                    itemCount: _songs.length,
+                    itemCount: _visibleSongs.length,
                     itemBuilder: (_, index) => _songTile(index),
                   ),
           ),

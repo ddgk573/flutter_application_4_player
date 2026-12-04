@@ -10,6 +10,7 @@ class AppAudioHandler extends BaseAudioHandler with SeekHandler {
 
   AppAudioHandler(this._c) {
     _c.addListener(_sync);
+    _c.duration.addListener(_sync);
   }
 
   Future<void> _sync() async {

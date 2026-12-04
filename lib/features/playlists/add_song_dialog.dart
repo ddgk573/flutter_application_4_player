@@ -42,6 +42,8 @@ class _AddSongDialogState extends State<AddSongDialog> {
   String? _error;
   bool _saving = false;
   bool _readingMetadata = false;
+  bool _canceling = false;
+  bool _allowPop = false;
   late final Future<List<QueryRow>> _playlists = db.watchPlaylists().first;
 
   @override
@@ -66,10 +68,20 @@ class _AddSongDialogState extends State<AddSongDialog> {
   }
 
   Future<void> _cancel() async {
+    if (_saving || _readingMetadata || _canceling) return;
+    _canceling = true;
     for (final path in [_audioPath, _coverPath]) {
       await _deleteFile(path);
     }
-    if (mounted) Navigator.pop(context);
+    if (mounted) _closeDialog();
+  }
+
+  void _closeDialog() {
+    if (!mounted) return;
+    setState(() => _allowPop = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Navigator.pop(context);
+    });
   }
 
   Future<void> _pickAudio() async {
@@ -155,6 +167,12 @@ class _AddSongDialogState extends State<AddSongDialog> {
       setState(() => _error = 'Введите название и автора');
       return;
     }
+    if (name.length > 100 || author.length > 100) {
+      setState(
+        () => _error = 'Название и автор не должны превышать 100 символов',
+      );
+      return;
+    }
     if (_audioPath == null) {
       setState(() => _error = 'Выберите mp3-файл');
       return;
@@ -171,7 +189,7 @@ class _AddSongDialogState extends State<AddSongDialog> {
         coverPath: _coverPath,
         playlistId: _playlistId,
       );
-      if (mounted) Navigator.pop(context);
+      if (mounted) _closeDialog();
     } catch (e) {
       debugPrint('Ошибка сохранения песни: $e');
       if (!mounted) return;
@@ -184,100 +202,110 @@ class _AddSongDialogState extends State<AddSongDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Новая песня'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            TextField(
-              controller: _name,
-              enabled: !_readingMetadata,
-              decoration: const InputDecoration(labelText: 'Название'),
-            ),
-            TextField(
-              controller: _author,
-              enabled: !_readingMetadata,
-              decoration: const InputDecoration(labelText: 'Автор'),
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: _saving || _readingMetadata ? null : _pickAudio,
-              icon: _readingMetadata
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.audiotrack),
-              label: Text(
-                _readingMetadata
-                    ? 'Читаю теги...'
-                    : _audioPath == null
-                    ? 'Выбрать mp3'
-                    : p.basename(_audioPath!),
-                overflow: TextOverflow.ellipsis,
+    return PopScope(
+      canPop: _allowPop,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _cancel();
+      },
+      child: AlertDialog(
+        title: const Text('Новая песня'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                controller: _name,
+                enabled: !_readingMetadata,
+                maxLength: 100,
+                decoration: const InputDecoration(labelText: 'Название'),
               ),
-            ),
-            OutlinedButton.icon(
-              onPressed: _saving || _readingMetadata ? null : _pickCover,
-              icon: const Icon(Icons.image),
-              label: Text(
-                _coverPath == null
-                    ? 'Выбрать обложку'
-                    : p.basename(_coverPath!),
-                overflow: TextOverflow.ellipsis,
+              TextField(
+                controller: _author,
+                enabled: !_readingMetadata,
+                maxLength: 100,
+                decoration: const InputDecoration(labelText: 'Автор'),
               ),
-            ),
-            const SizedBox(height: 12),
-            FutureBuilder<List<QueryRow>>(
-              future: _playlists,
-              builder: (_, snap) {
-                final rows = snap.data ?? [];
-                return DropdownButtonFormField<int?>(
-                  initialValue: _playlistId,
-                  decoration: const InputDecoration(
-                    labelText: 'Плейлист (необязательно)',
-                  ),
-                  items: [
-                    const DropdownMenuItem(
-                      value: null,
-                      child: Text('Без плейлиста'),
-                    ),
-                    for (final r in rows)
-                      DropdownMenuItem(
-                        value: r.read<int>('id'),
-                        child: Text(r.read<String>('name')),
-                      ),
-                  ],
-                  onChanged: (v) => setState(() => _playlistId = v),
-                );
-              },
-            ),
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: _saving || _readingMetadata ? null : _pickAudio,
+                icon: _readingMetadata
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.audiotrack),
+                label: Text(
+                  _readingMetadata
+                      ? 'Читаю теги...'
+                      : _audioPath == null
+                      ? 'Выбрать mp3'
+                      : p.basename(_audioPath!),
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-          ],
+              OutlinedButton.icon(
+                onPressed: _saving || _readingMetadata ? null : _pickCover,
+                icon: const Icon(Icons.image),
+                label: Text(
+                  _coverPath == null
+                      ? 'Выбрать обложку'
+                      : p.basename(_coverPath!),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(height: 12),
+              FutureBuilder<List<QueryRow>>(
+                future: _playlists,
+                builder: (_, snap) {
+                  final rows = snap.data ?? [];
+                  return DropdownButtonFormField<int?>(
+                    initialValue: _playlistId,
+                    decoration: const InputDecoration(
+                      labelText: 'Плейлист (необязательно)',
+                    ),
+                    items: [
+                      const DropdownMenuItem(
+                        value: null,
+                        child: Text('Без плейлиста'),
+                      ),
+                      for (final r in rows)
+                        DropdownMenuItem(
+                          value: r.read<int>('id'),
+                          child: Text(r.read<String>('name')),
+                        ),
+                    ],
+                    onChanged: (v) => setState(() => _playlistId = v),
+                  );
+                },
+              ),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    _error!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
+        actions: [
+          TextButton(
+            onPressed: _saving || _readingMetadata || _canceling
+                ? null
+                : _cancel,
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            onPressed: _saving || _readingMetadata ? null : _save,
+            child: const Text('Сохранить'),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: _saving || _readingMetadata
-              ? null
-              : _cancel,
-          child: const Text('Отмена'),
-        ),
-        FilledButton(
-          onPressed: _saving || _readingMetadata ? null : _save,
-          child: const Text('Сохранить'),
-        ),
-      ],
     );
   }
 }

@@ -19,7 +19,6 @@ class Songs extends Table {
       integer().references(Authors, #id, onDelete: KeyAction.restrict)();
   TextColumn get audioPath => text().nullable()();
   TextColumn get coverPath => text().nullable()();
-  IntColumn get listensAll => integer().withDefault(const Constant(0))();
 
   @override
   List<Set<Column>> get uniqueKeys => [
@@ -51,7 +50,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(driftDatabase(name: 'app_db'));
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -60,6 +59,9 @@ class AppDatabase extends _$AppDatabase {
       if (from < 2) {
         await m.addColumn(playlists, playlists.position);
         await customStatement('UPDATE playlists SET position = id');
+      }
+      if (from < 3) {
+        await customStatement('ALTER TABLE songs DROP COLUMN listens_all');
       }
     },
     beforeOpen: (details) async {
@@ -70,8 +72,7 @@ class AppDatabase extends _$AppDatabase {
   Stream<List<SongView>> watchAllSongs() {
     return customSelect(
       '''
-    SELECT s.id, s.song_name, s.audio_path, s.cover_path, s.listens_all,
-           a.name AS author_name
+    SELECT s.id, s.song_name, s.audio_path, s.cover_path, a.name AS author_name
     FROM songs s
     JOIN authors a ON a.id = s.author_id
     ORDER BY s.song_name
@@ -125,8 +126,7 @@ class AppDatabase extends _$AppDatabase {
   Stream<List<SongView>> watchPlaylistSongs(int playlistId) {
     return customSelect(
       '''
-    SELECT s.id, s.song_name, s.audio_path, s.cover_path, s.listens_all,
-           a.name AS author_name
+    SELECT s.id, s.song_name, s.audio_path, s.cover_path, a.name AS author_name
     FROM playlist_songs ps
     JOIN songs s ON s.id = ps.song_id
     JOIN authors a ON a.id = s.author_id
@@ -156,6 +156,22 @@ class AppDatabase extends _$AppDatabase {
       final result = await customSelect('SELECT changes() AS changed')
           .getSingle();
       return result.read<int>('changed') == 1;
+    });
+  }
+
+  Future<int> addAllSongsToPlaylist(int playlistId) {
+    return transaction(() async {
+      final rows = await customSelect(
+        'SELECT id FROM songs ORDER BY song_name',
+        readsFrom: {songs},
+      ).get();
+      var added = 0;
+      for (final row in rows) {
+        if (await addSongToPlaylist(playlistId, row.read<int>('id'))) {
+          added++;
+        }
+      }
+      return added;
     });
   }
 
@@ -219,13 +235,6 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
-  Future<int> incrementListens(int songId) => customUpdate(
-    'UPDATE songs SET listens_all = listens_all + 1 WHERE id = ?',
-    variables: [Variable.withInt(songId)],
-    updates: {songs},
-    updateKind: UpdateKind.update,
-  );
-
   Future<void> reorderPlaylist(int playlistId, List<int> orderedSongIds) {
     return transaction(() async {
       for (var i = 0; i < orderedSongIds.length; i++) {
@@ -268,7 +277,6 @@ class AppDatabase extends _$AppDatabase {
       return songId;
     });
   }
-
 }
 
 final db = AppDatabase();

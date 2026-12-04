@@ -7,6 +7,9 @@ final ValueNotifier<ThemeMode> themeNotifier = ValueNotifier(ThemeMode.dark);
 
 final ValueNotifier<int> currentTab = ValueNotifier<int>(kPlayerTab);
 
+final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey =
+    GlobalKey<ScaffoldMessengerState>();
+
 enum SwipeSongAction {
   addToCurrentPlaylist,
   removeFromPlaylist,

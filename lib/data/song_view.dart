@@ -6,7 +6,6 @@ class SongView {
   final String authorName;
   final String? audioPath;
   final String? coverPath;
-  final int listensAll;
 
   SongView({
     required this.id,
@@ -14,7 +13,6 @@ class SongView {
     required this.authorName,
     this.audioPath,
     this.coverPath,
-    required this.listensAll,
   });
 
   factory SongView.fromRow(QueryRow r) => SongView(
@@ -23,6 +21,5 @@ class SongView {
     authorName: r.read<String>('author_name'),
     audioPath: r.read<String?>('audio_path'),
     coverPath: r.read<String?>('cover_path'),
-    listensAll: r.read<int>('listens_all'),
   );
 }
